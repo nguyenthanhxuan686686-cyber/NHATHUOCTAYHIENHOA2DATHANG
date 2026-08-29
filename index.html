@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ứng dụng đặt hàng</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Arial,sans-serif;background:#f4f6f8;color:#202124}
+.container{max-width:1150px;margin:0 auto;padding:20px}
+h1{margin:0 0 6px;color:#145da0}.sub{color:#666;margin-bottom:20px}
+.card{background:white;border-radius:12px;padding:18px;box-shadow:0 2px 10px #00000010;margin-bottom:16px}
+.row{display:grid;grid-template-columns:1.2fr 2fr .7fr 1fr .7fr auto;gap:10px;align-items:end}
+label{font-size:13px;font-weight:bold;display:block;margin-bottom:6px}
+input,button,select{height:42px;border:1px solid #ccd2d8;border-radius:8px;padding:0 12px;font-size:15px}
+input:focus,select:focus{outline:2px solid #b7d7f5;border-color:#2b7bbb}
+button{cursor:pointer;border:0;background:#1677c8;color:white;font-weight:bold}
+button:hover{filter:brightness(.95)} .secondary{background:#6c757d}.danger{background:#dc3545}.success{background:#198754}
+.info{background:#eef7ff;border:1px solid #cfe8ff;border-radius:8px;padding:12px;margin-top:10px;display:none}
+.searchwrap{position:relative}.suggest{position:absolute;z-index:10;left:0;right:0;top:69px;background:#fff;border:1px solid #ccd2d8;border-radius:8px;max-height:280px;overflow:auto;display:none;box-shadow:0 5px 15px #0002}
+.suggest div{padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer}.suggest div:hover{background:#eef7ff}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1px solid #eee;text-align:left;font-size:14px}th{background:#f0f4f8}
+.num{text-align:right;white-space:nowrap}.qty{width:75px;height:34px}.total{font-size:20px;font-weight:bold;text-align:right;margin-top:15px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:15px;flex-wrap:wrap}
+.empty{text-align:center;color:#777;padding:25px}.small{font-size:12px;color:#777}
+@media(max-width:800px){.row{grid-template-columns:1fr 1fr}.row button{grid-column:span 2}.container{padding:10px}th,td{font-size:12px;padding:7px 5px}.hide-mobile{display:none}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>🛒 NT HIỀN HÒA 2 ĐẶT HÀNG</h1>
+    <div class="sub">Tra cứu danh mục và lập đơn hàng nhanh</div>
+    <div class="row">
+      <div class="searchwrap">
+        <label>Mã hàng / tên hàng</label>
+        <input id="search" autocomplete="off" placeholder="Ví dụ: AMLOSTD">
+        <div id="suggest" class="suggest"></div>
+      </div>
+      <div>
+        <label>Tên hàng</label>
+        <input id="name" readonly>
+      </div>
+      <div>
+        <label>ĐVT</label>
+        <input id="unit" readonly>
+      </div>
+      <div>
+        <label>Đơn giá</label>
+        <input id="price" readonly>
+      </div>
+      <div>
+        <label>Số lượng</label>
+        <input id="qty" type="number" min="1" value="1">
+      </div>
+      <button onclick="addItem()">+ Thêm vào đơn</button>
+    </div>
+    <div id="info" class="info"></div>
+  </div>
+
+  <div class="card">
+    <h3>📋 Đơn hàng</h3>
+    <div id="order"></div>
+    <div class="total" id="grandTotal">Tổng: 0 đ</div>
+    <div class="actions">
+      <button class="secondary" onclick="clearOrder()">Xóa đơn</button>
+      <button class="success" onclick="exportCSV()">Xuất Excel (CSV)</button>
+      <button onclick="printOrder()">🖨 In đơn hàng</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const products = [{"code": "3BPV", "name": "3B Phúc Vinh", "unit": "Hộp", "price": 52000.0}, {"code": "3MOCT", "name": "Thun 3 Móc (QM)", "unit": "Cuộn", "price": 15000.0}, {"code": "7MAUHQ", "name": "7 Màu Hàn Quốc", "unit": "Tuýp", "price": 20500.0}, {"code": "ACETYLH", "name": "Acetylcystein 200Mg", "unit": "Hộp", "price": 56000.0}, {"code": "ACETYLH", "name": "Alpha NIC", "unit": "Hộp", "price": 305000.0}, {"code": "ACY800", "name": "Acyclovir 800 STD", "unit": "H/50 Viên", "price": 192000.0}, {"code": "ADPV", "name": "AD Phúc Vinh", "unit": "Hộp", "price": 40000.0}, {"code": "ALLO", "name": "Allopurinol", "unit": "Hộp", "price": 29000.0}, {"code": "AMLODMC", "name": "Amlodipin DMC", "unit": "Hộp", "price": 18500.0}, {"code": "AMLOSTD", "name": "Amlodipin 5Mg (Stada)", "unit": "Hộp", "price": 23000.0}, {"code": "AMPI500", "name": "Ampicyclin 500", "unit": "Hộp", "price": 83000.0}, {"code": "AMPI500", "name": "Biolac Vĩ", "unit": "Hộp", "price": 51000.0}, {"code": "AMPI500", "name": "Tâm Cung Orantana", "unit": "Hộp", "price": 195000.0}, {"code": "ANGE", "name": "Angela", "unit": "Chai", "price": 730000.0}, {"code": "ATUSV", "name": "AT Ibu ống", "unit": "Hộp", "price": 72000.0}, {"code": "AZYH", "name": "Azytech (Hộp)", "unit": "Hộp", "price": 25000.0}, {"code": "BAOHK", "name": "Bao HK", "unit": "Hộp", "price": 98000.0}, {"code": "BARL", "name": "Bar >", "unit": "C/180 Viên", "price": 67000.0}, {"code": "BCNZIL", "name": "BCN Zilgo", "unit": "Hộp", "price": 26000.0}, {"code": "BERO", "name": "Beroca", "unit": "Tuýp", "price": 67500.0}, {"code": "BETHAC", "name": "Bethametasone", "unit": "Chai", "price": 52000.0}, {"code": "BIPC", "name": "Bip - C", "unit": "Hộp", "price": 80000.0}, {"code": "BOGANANG", "name": "Boganic (Caps)", "unit": "Hộp", "price": 93000.0}, {"code": "Boric", "name": "Cồn Boric Cam", "unit": "L/10 Chai", "price": 70000.0}, {"code": "BOSSUI", "name": "Calci Sủi Boston", "unit": "Tuýp", "price": 49000.0}, {"code": "BOSTA", "name": "Bostacef", "unit": "Hộp", "price": 38000.0}, {"code": "BROM8H", "name": "Bromhexin 8", "unit": "Hộp", "price": 20000.0}, {"code": "C250C", "name": "Vitamin C250Mg", "unit": "Chai", "price": 25000.0}, {"code": "C500CVDF", "name": "Vitamin C500 Chai (VDF)", "unit": "Chai", "price": 35000.0}, {"code": "CAOBH", "name": "Cao Bạch Hổ", "unit": "H/12 Chai", "price": 278000.0}, {"code": "CARBO", "name": "Carbomango (Giá Lên) (X)", "unit": "L/10 Chai", "price": 109000.0}, {"code": "CEDIT", "name": "Ceditus", "unit": "Hộp", "price": 94000.0}, {"code": "CEFADRO", "name": "Cefadroxil 500 Ấn", "unit": "Hộp", "price": 130000.0}, {"code": "CEFADROB", "name": "Cefadroxil 500 Boston", "unit": "Hộp", "price": 215000.0}, {"code": "CEFI100G", "name": "Cefixim 100 Gói Ong", "unit": "Hộp", "price": 29000.0}, {"code": "CELEC", "name": "Celecoxide 200 (Chai ĐN)", "unit": "C/100 Viên", "price": 55000.0}, {"code": "CEPO100G", "name": "Cepodoxim 100 (Gói)", "unit": "Hộp", "price": 29000.0}, {"code": "CEPO200", "name": "Cepodoxim 200 Mg VPC", "unit": "Hộp", "price": 29000.0}, {"code": "CETAN", "name": "Cetaphil <", "unit": "Chai", "price": 111000.0}, {"code": "CINAVDF", "name": "Cinarizin VDF", "unit": "Hộp", "price": 19000.0}, {"code": "COLDI", "name": "Coldi - B", "unit": "Chai", "price": 26500.0}, {"code": "COMNR", "name": "Cốm Bổ < Rẻ", "unit": "L/10 Chai", "price": 47000.0}, {"code": "COMT", "name": "Cốm Thỏ", "unit": "Bịch", "price": 25000.0}, {"code": "CONTRA", "name": "Contractubex", "unit": "Tuýp", "price": 155000.0}, {"code": "CORL", "name": "Calci Corbier 10ml thuốc", "unit": "Hộp", "price": 187000.0}, {"code": "CORN", "name": "Calci - Corbier < (Mẫu Mới)", "unit": "Hộp", "price": 156000.0}, {"code": "DAUHQ", "name": "Dầu Hàn Quốc", "unit": "Chai", "price": 65000.0}, {"code": "DECU", "name": "Decumar (Mới) SRM", "unit": "Tuýp", "price": 79000.0}, {"code": "DHX", "name": "Dạ Hương Xanh", "unit": "Chai", "price": 35000.0}, {"code": "DIC75H", "name": "Diclofenac 75Mg", "unit": "H/100 Viên", "price": 27000.0}, {"code": "DIMENTPC", "name": "Dimenhydrinat (TPC)", "unit": "Hộp", "price": 53000.0}, {"code": "DOXY", "name": "Doxycyclin 100Mg", "unit": "Hộp", "price": 65000.0}, {"code": "DROS", "name": "Drosperin 0.03", "unit": "Hộp", "price": 171000.0}, {"code": "DUONGB", "name": "Đường Bắp", "unit": "Hộp", "price": 48000.0}, {"code": "DUPHA", "name": "Duphalac", "unit": "Hộp", "price": 139000.0}, {"code": "EDOZ", "name": "Edozkid", "unit": "Hộp", "price": 33000.0}, {"code": "EFFE150D", "name": "Efferalgal 150 Sup", "unit": "Hộp", "price": 27000.0}, {"code": "EFFE500", "name": "Efferalgal 500 Sủi", "unit": "Hộp", "price": 46000.0}, {"code": "EFFEBOS", "name": "Effe - Palramax Sủi 325", "unit": "Hộp", "price": 28000.0}, {"code": "ENALA5", "name": "Enalapril 10Mg STD (Tây Nhầm)", "unit": "Hộp", "price": 93000.0}, {"code": "ENTER", "name": "Enterogymena", "unit": "Hộp", "price": 153000.0}, {"code": "ESKA", "name": "Eska", "unit": "Chai", "price": 22500.0}, {"code": "ESO40", "name": "Esoprazol 40", "unit": "Hộp", "price": 65000.0}, {"code": "EUGIX", "name": "Eugica - Xanh", "unit": "Hộp", "price": 63000.0}, {"code": "FLUSTD", "name": "Fluconazol STD", "unit": "Hộp", "price": 12000.0}, {"code": "FUGA", "name": "Fugacar", "unit": "Hộp", "price": 22500.0}, {"code": "GACL", "name": "Gạc Y Tế > (Đông Fa)", "unit": "Bịch", "price": 6000.0}, {"code": "GACL", "name": "Oracortia Gói", "unit": "Bịch", "price": 10000.0}, {"code": "GACL", "name": "Tây Trang KA Hồng", "unit": "Bịch", "price": 24000.0}, {"code": "GAUMS", "name": "Gấu Misa", "unit": "Tuýp", "price": 31500.0}, {"code": "GIOTT", "name": "Gió Thiên Thảo", "unit": "Hộp", "price": 295000.0}, {"code": "GLUCO850VN", "name": "Glucofast 850Mg (Mebiphar)", "unit": "Hộp", "price": 32000.0}, {"code": "GON25", "name": "Gòn 25 Gr", "unit": "Bịch", "price": 4200.0}, {"code": "GYNOLL", "name": "Gynofar >> (500ml)", "unit": "C/500ml", "price": 32000.0}, {"code": "HAPA150", "name": "Hapacol 150mg", "unit": "Hộp", "price": 34000.0}, {"code": "HAPA250", "name": "Hapacol 250mg", "unit": "Hộp", "price": 40000.0}, {"code": "HAPA250", "name": "Hapacol 250mg", "unit": "Hộp", "price": 39000.0}, {"code": "HAPA325H", "name": "Alimemazin", "unit": "Hộp", "price": 12000.0}, {"code": "HAPA325H", "name": "Hapacol 325 (Vĩ)", "unit": "Hộp", "price": 27000.0}, {"code": "HAPA650EX", "name": "Hapacol 650Mg Extra", "unit": "Hộp", "price": 52000.0}, {"code": "HASANS", "name": "Calci Hasan (Sủi)", "unit": "Tuýp", "price": 46000.0}, {"code": "HATI", "name": "Hatitux (Gói)", "unit": "Hộp", "price": 35000.0}, {"code": "HHNN", "name": "Hoạt Huyết Nhất Nhất", "unit": "Hộp", "price": 127000.0}, {"code": "HHTPC", "name": "Hoạt Huyết DN (TPC) (Gia Mới 108)", "unit": "Hộp", "price": 93000.0}, {"code": "HITTD", "name": "Hít Thái Đỏ", "unit": "Dây", "price": 93000.0}, {"code": "HOAS", "name": "Ho Astes (Mới - Xanh)", "unit": "Chai", "price": 39000.0}, {"code": "HOBP", "name": "Ho Bổ Phế", "unit": "Chai", "price": 46000.0}, {"code": "HOPH", "name": "Dogwazin Caps", "unit": "Chai", "price": 30000.0}, {"code": "HOPH", "name": "Methyl 4", "unit": "Chai", "price": 280000.0}, {"code": "HOPH", "name": "Tía Tô", "unit": "Chai", "price": 28000.0}, {"code": "HUTM", "name": "Hút Mũi", "unit": "Cây", "price": 13500.0}, {"code": "IBUPA", "name": "Ibuparavic", "unit": "Hộp", "price": 72000.0}, {"code": "IDOLC", "name": "Idoltavic (Chai)", "unit": "Chai", "price": 63000.0}, {"code": "IMOPCL", "name": "Cao Ích Mẫu OPC >", "unit": "Chai", "price": 51000.0}, {"code": "IMVOPCL", "name": "Ích Mẫu Viên OPC >", "unit": "Hộp", "price": 55000.0}, {"code": "JASUC", "name": "Jasunny", "unit": "Chai", "price": 46000.0}, {"code": "KAMI", "name": "Kamistad", "unit": "Tuýp", "price": 33000.0}, {"code": "KDOPCL", "name": "Dầu KD OPC > (Giá Mới 72K)", "unit": "Vĩ", "price": 71000.0}, {"code": "KEGY", "name": "Kegynan", "unit": "Hộp", "price": 31000.0}, {"code": "KEMNC", "name": "Kem Ngọc Châu", "unit": "Tuýp", "price": 44000.0}, {"code": "KEOT", "name": "Kẹo Thử", "unit": "B/10 Con", "price": 23000.0}, {"code": "KL", "name": "Kim Linh", "unit": "Hộp", "price": 224000.0}, {"code": "KLA1G", "name": "Klamentin 1Gr", "unit": "Hộp", "price": 99000.0}, {"code": "KLA625", "name": "Klamentin 625", "unit": "Hộp", "price": 58000.0}, {"code": "KREM", "name": "Kremil - S", "unit": "Hộp", "price": 104000.0}, {"code": "KTTOPC", "name": "Kim Tiền Thảo OPC", "unit": "Chai", "price": 61500.0}, {"code": "LACBBL", "name": "Lactacyl BB >", "unit": "Chai", "price": 79500.0}, {"code": "LACBBL", "name": "Lactacyl BB > Vòi", "unit": "Chai", "price": 145000.0}, {"code": "LACLT", "name": "Lactacyd Lá Trầu <", "unit": "Chai", "price": 65000.0}, {"code": "LACPKL", "name": "Lactacyl PK >", "unit": "Chai", "price": 79000.0}, {"code": "LIPID10", "name": "Lipidtad 10mg", "unit": "Hộp", "price": 49000.0}, {"code": "LIS250", "name": "Listerin 250Ml", "unit": "Chai", "price": 37000.0}, {"code": "LOMA", "name": "Lomax", "unit": "Hộp", "price": 235000.0}, {"code": "MARL", "name": "20B", "unit": "Hộp", "price": 77000.0}, {"code": "MARL", "name": "Marvelon (3 Vỉ) (Giá Mới 229)", "unit": "Hộp", "price": 223000.0}, {"code": "MEFECMKF", "name": "Mefenamic Chai (MKF)", "unit": "Chai", "price": 48000.0}, {"code": "MELO15", "name": "Meloxicam 15 (US)", "unit": "Hộp", "price": 32000.0}, {"code": "MER850", "name": "Merformin 850 STD", "unit": "Hộp", "price": 55000.0}, {"code": "MERCI", "name": "Mercilon", "unit": "Hộp", "price": 85000.0}, {"code": "METHY16", "name": "Methylprednislon 16 (KH)", "unit": "H/100 Viên", "price": 83000.0}, {"code": "METHY4", "name": "Methyl - Prednisolon 4 (KH)", "unit": "H/100 Viên", "price": 34000.0}, {"code": "MGB6RE", "name": "Magne B6 Rẻ", "unit": "Hộp", "price": 21000.0}, {"code": "MGB6T", "name": "Magne B6 Sanofi", "unit": "Hộp", "price": 101000.0}, {"code": "MICFA", "name": "Micfasol (T/Nam)", "unit": "Hộp", "price": 204000.0}, {"code": "MODO", "name": "Modom - S (HG)", "unit": "Hộp", "price": 35000.0}, {"code": "NACLT", "name": "Natri - Clorid (Pharmadic)", "unit": "L/10 Chai", "price": 33000.0}, {"code": "NAPHA", "name": "Naphacogyl", "unit": "Hộp", "price": 28000.0}, {"code": "NATRI1L", "name": "Natri Cloride (1 Lít)", "unit": "T/15 Chai", "price": 105000.0}, {"code": "NEWC", "name": "Newchoi", "unit": "Hộp", "price": 246000.0}, {"code": "NGHETD", "name": "Kem Nghệ TD", "unit": "Tuýp", "price": 22500.0}, {"code": "NGUA1V", "name": "Ngừa 1 Viên", "unit": "L/20 Hộp", "price": 80000.0}, {"code": "NOAT", "name": "Noatamin VDF >", "unit": "Hộp", "price": 41000.0}, {"code": "NOSPA", "name": "No - Spa", "unit": "Hộp", "price": 47000.0}, {"code": "NYSR", "name": "Nystatin Gói", "unit": "Hộp", "price": 17000.0}, {"code": "NYSVmk", "name": "Nystatin (Viên mk)", "unit": "Hộp", "price": 20000.0}, {"code": "NYSV", "name": "Nystatin (Viên)", "unit": "Hộp", "price": 18000.0}, {"code": "OMEAN", "name": "Omeprazol Ấn", "unit": "Hộp", "price": 32000.0}, {"code": "OMEKH", "name": "Omeprazol (KH - 1000 Viên)", "unit": "Chai", "price": 270000.0}, {"code": "OMEKH", "name": "Omeprazol (Khánh Hòa)", "unit": "C/1000 Viên", "price": 245000.0}, {"code": "OSLA", "name": "Osla", "unit": "Chai", "price": 20000.0}, {"code": "PARAC", "name": "Paracetamol (Caps)", "unit": "C/500 Viên", "price": 125000.0}, {"code": "PARARE", "name": "Paracetamol (T/Nam)", "unit": "Hộp", "price": 31000.0}, {"code": "PBD", "name": "Phosphatgel (Bình Định)", "unit": "Hộp", "price": 62000.0}, {"code": "PENIX", "name": "Pennixilin (Xám)", "unit": "Vĩ", "price": 9500.0}, {"code": "POLYGY", "name": "Polygynax Đặt", "unit": "Hộp", "price": 157000.0}, {"code": "POVIT", "name": "Povidine Pharmedic (Giá Mới 83K)", "unit": "L/10 Chai", "price": 80000.0}, {"code": "PROS", "name": "Ho Prospan", "unit": "Chai", "price": 89000.0}, {"code": "QUERT", "name": "Que Rụng Trứng", "unit": "Hộp", "price": 65000.0}, {"code": "QUIC", "name": "Quic - Strip", "unit": "Hộp", "price": 45000.0}, {"code": "RHI", "name": "Rhinex", "unit": "L/10 Chai", "price": 53000.0}, {"code": "RIGE", "name": "Rigevedon (21+7)", "unit": "Hộp", "price": 65000.0}, {"code": "SALGEL", "name": "Kem Xanh", "unit": "Tuýp", "price": 14000.0}, {"code": "SAMTW3", "name": "Sâm Nhung TW3", "unit": "Chai", "price": 150000.0}, {"code": "SELL", "name": "Selsun >", "unit": "Chai", "price": 63000.0}, {"code": "SEN", "name": "Sensecool", "unit": "L/12 Hộp", "price": 280000.0}, {"code": "SHEL", "name": "Shema Hồng >", "unit": "Chai", "price": 38000.0}, {"code": "SINL", "name": "Dầu Sin 24Ml", "unit": "Chai", "price": 77000.0}, {"code": "SINN", "name": "Dầu Sin 3Ml", "unit": "Hộp", "price": 226000.0}, {"code": "SLP5", "name": "Salonpas (5 x 40)", "unit": "Hộp", "price": 255000.0}, {"code": "SLPD", "name": "Alimemazin HG", "unit": "Hộp", "price": 12000.0}, {"code": "SORBT", "name": "Sorbitol Đỏ Rẻ", "unit": "Hộp", "price": 19000.0}, {"code": "SOS", "name": "Soslac G3", "unit": "Tuýp", "price": 24000.0}, {"code": "SUBA", "name": "Subac", "unit": "Tuýp", "price": 137000.0}, {"code": "SUNA", "name": "Sunapred 20", "unit": "Chai", "price": 25000.0}, {"code": "TAMLLE", "name": "Tâm Bông > (Gỗ)", "unit": "Bịch", "price": 58000.0}, {"code": "TELMI", "name": "Telmisartan 40Mg", "unit": "Hộp", "price": 87500.0}, {"code": "TETRAMO", "name": "Tetracyclin PD", "unit": "L/10 Tuýp", "price": 47000.0}, {"code": "THAIL6", "name": "Dầu Thái <", "unit": "L/6 Chai", "price": 185000.0}, {"code": "THAIN", "name": "Dầu Thái <", "unit": "L/12 Chai", "price": 199000.0}, {"code": "THERAV", "name": "Theralene (Viên)", "unit": "Hộp", "price": 102000.0}, {"code": "TMBPL", "name": "Thiên Môn Bổ Phổi >", "unit": "Chai", "price": 72000.0}, {"code": "TOMA", "name": "Tomax", "unit": "L/10 Tuýp", "price": 80000.0}, {"code": "TOTR", "name": "Totri - TPC", "unit": "Hộp", "price": 107500.0}, {"code": "TVK", "name": "Tràng Vị Khang", "unit": "Hộp", "price": 44000.0}, {"code": "URGOCN", "name": "Urgo Cuộn <", "unit": "Cuộn", "price": 17000.0}, {"code": "VAST", "name": "Vastex (HG)", "unit": "Hộp", "price": 24000.0}, {"code": "VCOOL", "name": "Vrohto - Cool", "unit": "Chai", "price": 60000.0}, {"code": "VITAC", "name": "Gluco C (MKF)", "unit": "Hộp", "price": 183000.0}, {"code": "VROHTO", "name": "Vrohto - Xanh", "unit": "Chai", "price": 59000.0}, {"code": "VROHTO", "name": "Vrohto - Xanh Nhật", "unit": "Chai", "price": 48000.0}, {"code": "VVITA", "name": "Vrohto - Vitamin (8 Koi lại)", "unit": "Chai", "price": 53000.0}, {"code": "WA1", "name": "Waisan", "unit": "H/10 Vĩ", "price": 80000.0}, {"code": "XIHL", "name": "Xisat Hồng >", "unit": "Chai", "price": 28000.0}, {"code": "XIXL", "name": "Xisat Xanh >", "unit": "Chai", "price": 26000.0}, {"code": "XNBHC", "name": "Xuân Nữ BH Cao", "unit": "Chai", "price": 55000.0}, {"code": "ZUCHI", "name": "Zuchi Xịt", "unit": "Chai", "price": 24500.0}];
+let selected = null;
+let order = [];
+
+const search = document.getElementById('search');
+const suggest = document.getElementById('suggest');
+
+function money(n){ return new Intl.NumberFormat('vi-VN').format(Math.round(n)) + ' đ'; }
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+
+function findMatches(q){
+  q=q.trim().toLowerCase();
+  if(!q) return [];
+  return products.filter(p=>
+    p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
+  ).slice(0,30);
+}
+function showSuggestions(){
+  const matches=findMatches(search.value);
+  if(!matches.length){suggest.style.display='none';return;}
+  suggest.innerHTML=matches.map((p,i)=>
+    `<div data-i="${products.indexOf(p)}"><b>${esc(p.code)}</b> — ${esc(p.name)}
+    <span class="small"> | ${esc(p.unit)} | ${money(p.price)}</span></div>`).join('');
+  suggest.style.display='block';
+}
+search.addEventListener('input',showSuggestions);
+search.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+    const m=findMatches(search.value);
+    if(m.length) selectProduct(m[0]);
+  }
+});
+suggest.addEventListener('click',e=>{
+  const d=e.target.closest('[data-i]');
+  if(d) selectProduct(products[Number(d.dataset.i)]);
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.searchwrap')) suggest.style.display='none';
+});
+
+function selectProduct(p){
+  selected=p; search.value=p.code; document.getElementById('name').value=p.name;
+  document.getElementById('unit').value=p.unit; document.getElementById('price').value=money(p.price);
+  document.getElementById('qty').focus(); suggest.style.display='none';
+  const info=document.getElementById('info');
+  const same=products.filter(x=>x.code.toLowerCase()===p.code.toLowerCase());
+  if(same.length>1){info.style.display='block';info.innerHTML=`Mã <b>${esc(p.code)}</b> có ${same.length} sản phẩm. Bạn đang chọn: <b>${esc(p.name)}</b>.`;}
+  else info.style.display='none';
+}
+function addItem(){
+  if(!selected){alert('Vui lòng nhập và chọn mã hàng trước.');search.focus();return;}
+  const q=parseFloat(document.getElementById('qty').value)||0;
+  if(q<=0){alert('Số lượng phải lớn hơn 0.');return;}
+  const key=products.indexOf(selected);
+  const existing=order.find(x=>x.key===key);
+  if(existing) existing.qty+=q; else order.push({key,product:selected,qty:q});
+  render(); document.getElementById('qty').value=1; search.value=''; selected=null;
+  document.getElementById('name').value='';document.getElementById('unit').value='';document.getElementById('price').value='';
+  document.getElementById('info').style.display='none';search.focus();
+}
+function render(){
+  const el=document.getElementById('order');
+  if(!order.length){el.innerHTML='<div class="empty">Chưa có sản phẩm trong đơn hàng.</div>';document.getElementById('grandTotal').textContent='Tổng: 0 đ';return;}
+  el.innerHTML=`<div style="overflow:auto"><table><thead><tr>
+  <th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th><th class="num">Đơn giá</th><th>SL</th><th class="num">Thành tiền</th><th></th>
+  </tr></thead><tbody>${order.map((x,i)=>`<tr>
+  <td>${i+1}</td><td><b>${esc(x.product.code)}</b></td><td>${esc(x.product.name)}</td><td>${esc(x.product.unit)}</td>
+  <td class="num">${money(x.product.price)}</td>
+  <td><input class="qty" type="number" min="1" value="${x.qty}" onchange="changeQty(${i},this.value)"></td>
+  <td class="num">${money(x.qty*x.product.price)}</td>
+  <td><button class="danger" onclick="removeItem(${i})">Xóa</button></td></tr>`).join('')}</tbody></table></div>`;
+  document.getElementById('grandTotal').textContent='Tổng: '+money(order.reduce((s,x)=>s+x.qty*x.product.price,0));
+}
+function changeQty(i,v){let q=parseFloat(v)||1;order[i].qty=Math.max(1,q);render();}
+function removeItem(i){order.splice(i,1);render();}
+function clearOrder(){if(order.length && confirm('Xóa toàn bộ đơn hàng?')){order=[];render();}}
+function exportCSV(){
+  if(!order.length){alert('Đơn hàng đang trống.');return;}
+  let rows=[['STT','Mã hàng','Tên hàng','ĐVT','Đơn giá','Số lượng','Thành tiền']];
+  order.forEach((x,i)=>rows.push([i+1,x.product.code,x.product.name,x.product.unit,x.product.price,x.qty,x.qty*x.product.price]));
+  rows.push(['','','','','','TỔNG',order.reduce((s,x)=>s+x.qty*x.product.price,0)]);
+  const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Don_hang.csv';a.click();URL.revokeObjectURL(a.href);
+}
+function printOrder(){
+  if(!order.length){alert('Đơn hàng đang trống.');return;}
+  const total=order.reduce((s,x)=>s+x.qty*x.product.price,0);
+  const w=window.open('','_blank');
+  w.document.write(`<html><head><title>Phiếu đặt hàng</title><style>
+  body{font-family:Arial;padding:25px}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px}th{background:#eee}.r{text-align:right}.t{text-align:right;font-size:18px;font-weight:bold;margin-top:15px}
+  </style></head><body><h2>PHIẾU ĐẶT HÀNG NT HIỀN HÒA 2</h2><table><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr>
+  ${order.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.product.code)}</td><td>${esc(x.product.name)}</td><td>${esc(x.product.unit)}</td><td class="r">${money(x.product.price)}</td><td>${x.qty}</td><td class="r">${money(x.qty*x.product.price)}</td></tr>`).join('')}
+  </table><div class="t">TỔNG CỘNG: ${money(total)}</div></body></html>`);
+  w.document.close();w.print();
+}
+render();
+</script>
+</body></html>
